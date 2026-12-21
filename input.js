@@ -6,7 +6,7 @@ export function stick(pad, index, dead = .14) {
   const scale = (Math.min(1, radius) - dead) / ((1 - dead) * radius);
   return [x * scale, y * scale];
 }
-export const tapSlots = [2, 3, 4, 6, 7, 9, 10, 12];
+export const tapSlots = [2, 3, 4, 6, 7, 9, 10, 12, 13];
 export function input(
   pad,
   keys,
@@ -23,7 +23,7 @@ export function input(
   if (adventure) {
     const [x, y] = stick(pad, 0);
     const clamp = (n) => Math.min(1, Math.max(-1, n));
-    const jump = view?.suppressJump ? 0 : b(0);
+    const jump = view?.suppressJump || view?.contextUse ? 0 : b(0);
     return [
       clamp(key(right) - key(left) + x + (view?.moveX || 0)),
       Math.max(
@@ -41,6 +41,7 @@ export function input(
       Math.max(b(13), key(second ? "KeyM" : "Digit2")),
       Number(!!view && !view.first && view.target === null),
       Math.max(b(7) > .22 ? 1 : 0, key(second ? "KeyP" : "KeyV")),
+      Math.max(key(second ? "KeyY" : "KeyZ"), view?.contextUse ? b(0) : 0),
     ];
   }
   const axis = pad?.axes[0] || 0;

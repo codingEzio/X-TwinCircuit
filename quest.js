@@ -1,8 +1,10 @@
+import { collect, earnXP, enemyDrop, interact, progress } from "./adventure.js";
 import { advanceRunner } from "./kernels.js";
 // All combat timers count 120 Hz simulation ticks. No renderer or wall clock.
 import { avoidProps, coast, discover, focus, patrols, sites } from "./world.js";
 export function quest() {
   return {
+    ...progress(),
     time: 0,
     foes: [],
     fallen: [],
@@ -10,6 +12,8 @@ export function quest() {
     drops: [],
     heroes: [0, 1].map((i) => ({
       active: false,
+      gear: [0, 0, 0],
+      newsTime: 0,
       checkpoint: 0,
       visited: 1,
       notice: 0,
@@ -86,6 +90,8 @@ function strike(q, h, e, amount, pulse = false) {
   const heavy = pulse || h.combo === 3 || counter;
   const damage = Math.round(amount * (counter ? 2 : 1));
   e.hp = Math.max(0, e.hp - damage);
+  q.life[e.slot] = e.hp;
+  q.changes++;
   e.target = q.heroes.indexOf(h);
   e.exposed = 0;
   e.hit = e.hitMax = heavy ? 39 : 19;
@@ -102,22 +108,8 @@ function strike(q, h, e, amount, pulse = false) {
   h.weight = counter ? "counter" : !e.hp ? "kill" : heavy ? "heavy" : "light";
   if (e.hp) return;
   q.fallen.push({ ...e, life: 126 });
-  for (const ally of q.heroes) {
-    if (!ally.active) continue;
-    if (++ally.xp === 3) {
-      ally.xp = 0;
-      ally.level++;
-      ally.talent++;
-      ally.ready = false;
-      ally.max += 12;
-      ally.hp = ally.max;
-    }
-  }
-  q.drops.push({
-    x: e.x,
-    z: e.z,
-    type: e.boss ? "power" : q.drops.length % 2 ? "heart" : "power",
-  });
+  for (const ally of q.heroes) if (ally.active) earnXP(ally);
+  q.drops.push(enemyDrop(e));
 }
 function feedback(h, kind, target, amount = 0) {
   h.serial++;
@@ -129,7 +121,7 @@ function feedback(h, kind, target, amount = 0) {
   h.amount = amount;
 }
 function defend(h, e) {
-  const damage = e.boss ? 36 : 16;
+  const damage = (e.boss ? 36 : 16) - 2 * h.gear[1];
   const front =
     (e.x - h.x) * Math.sin(h.aim) + (e.z - h.z) * Math.cos(h.aim) >= 0;
   if (h.guard && front) {
@@ -163,6 +155,10 @@ function defend(h, e) {
 }
 function player(q, h, i, keys) {
   if (h.notice) h.notice--;
+  if (h.newsTime) h.newsTime--;
+  const use = !!keys[13];
+  if (use && !h.using) interact(q, h);
+  h.using = use;
   if (h.impact) h.impact--;
   if (h.freeze) {
     h.freeze--;
@@ -207,6 +203,7 @@ function player(q, h, i, keys) {
   if (h.talent) {
     if (!offense && !health) h.ready = true;
     if (h.ready && (offense || health)) {
+      q.changes++;
       h.talent--;
       h.ready = false;
       if (offense) h.power += 3;
@@ -252,8 +249,8 @@ function player(q, h, i, keys) {
     coast,
     free,
     // Older clients mirrored W/S into both pedal slots.
-    keys.length === 13 && sprint,
-    keys.length === 13 && jump,
+    keys.length >= 13 && sprint,
+    keys.length >= 13 && jump,
     strikeNow,
   );
   if (h.evade || h.breakTime) return;
@@ -308,7 +305,7 @@ function player(q, h, i, keys) {
           q,
           h,
           e,
-          ((i ? 31 : 27) + 4 * h.level + 3 * h.power) *
+          ((i ? 31 : 27) + 4 * h.level + 3 * h.power + 5 * h.gear[0]) *
             (h.combo === 3 ? 1.75 : 1),
         );
       }
@@ -319,20 +316,24 @@ function player(q, h, i, keys) {
     h.pulse = 45;
     for (const e of q.foes) {
       if (distance(h, e) < 7.5) {
-        strike(q, h, e, 58 + h.level * 9 + h.power * 4, true);
+        strike(q, h, e, 58 + h.level * 9 + h.power * 4 + 12 * h.gear[2], true);
       }
     }
   }
   q.drops = q.drops.filter((d) => {
     if (distance(h, d) > 1.45) return true;
-    if (d.type === "heart") h.hp = Math.min(h.max, h.hp + 45);
-    else h.power++;
+    collect(q, h, d);
     return false;
   });
 }
 export function battle(q, inputs) {
   if (!q.heroes.some((h) => h.active)) return;
-  if (!q.time) q.foes = patrols(q.heroes.every((h) => h.active));
+  if (!q.time) {
+    q.foes = patrols(q.heroes.every((h) => h.active)).filter((e) =>
+      q.life[e.slot] !== 0
+    );
+    for (const e of q.foes) if (q.life[e.slot] > 0) e.hp = q.life[e.slot];
+  }
   q.time++;
   q.fallen = q.fallen.filter((e) => {
     if (e.freeze) {
@@ -346,7 +347,9 @@ export function battle(q, inputs) {
     if (!h.active) return;
     player(q, h, i, inputs[i]);
     avoidProps(h);
+    const checkpoint = h.checkpoint;
     if (!h.revive) discover(h);
+    if (h.checkpoint !== checkpoint) q.changes++;
   });
   q.foes = q.foes.filter((e) => e.hp);
   const live = q.heroes.filter((h) => h.active && !h.revive);
@@ -369,7 +372,7 @@ export function battle(q, inputs) {
       for (const h of live) {
         if (h.shield || h.height > .66 || distance(h, zone) > 3.3) continue;
         feedback(h, "hurt", h);
-        h.hp = Math.max(0, h.hp - 34);
+        h.hp = Math.max(0, h.hp - (34 - 2 * h.gear[1]));
         h.hit = 26;
         h.shield = 58;
         if (!h.hp) h.revive = 300;

@@ -1,3 +1,5 @@
+import { openSlot, pack, restore } from "./saves.js";
+import { chests, people } from "./adventure.js";
 import { visibleState } from "./rooms.js";
 import { coast, elevation, population, range, sites } from "./world.js";
 import {
@@ -111,6 +113,22 @@ Deno.test("room creation, exclusive second seat, input replication and disconnec
     const left = wait(a, (m) => m.error);
     b.close();
     await left;
+    const campaign = race("rpg");
+    ticks(campaign, 1, use);
+    positionAt(campaign.quest.heroes[1], chests[0]);
+    const host = open("", "rpg&resume=1");
+    const ready = wait(host);
+    host.onopen = () => host.send(JSON.stringify(pack(campaign.quest)));
+    const resumed = await ready;
+    const guest = open(resumed.code);
+    await wait(guest);
+    const reward = wait(host, (m) => m.state?.quest.opened === 1);
+    guest.send(JSON.stringify(use));
+    const shared = (await reward).state.quest;
+    check(shared.jobs[0] === 1 && shared.heroes.every((h) => h.gear[0] === 1));
+    const fake = open("", "rpg&resume=1");
+    fake.onopen = () => fake.send('{"version":999}');
+    check((await wait(fake)).error.includes("存档无效"));
   } finally {
     for (const s of sockets) s.close();
     await server.shutdown();
@@ -590,4 +608,192 @@ Deno.test("a field kill survives leaving and returning without a timed replaceme
   h.z = -42;
   ticks(s, 100, walking);
   check(!s.quest.foes.length && !s.quest.hazards.length);
+});
+
+const use = input(null, new Set(["KeyZ"]), false, true, 0, freshView());
+const positionAt = (h, p) => {
+  h.x = p.x;
+  h.z = p.z;
+};
+Deno.test("the party can open and turn in once even with simultaneous input", () => {
+  const s = race("rpg"), q = s.quest;
+  ticks(s, 1, use);
+  check(q.jobs[0] === 1);
+  for (const chest of chests.slice(0, 2)) {
+    ticks(s, 1, walking);
+    for (const h of q.heroes) positionAt(h, chest);
+    ticks(s, 18, use, use);
+  }
+  check(
+    q.opened === 3 &&
+      q.heroes.every((h) => h.gear[0] === 1 && h.gear[1] === 1 && !h.power),
+  );
+  ticks(s, 1, walking);
+  for (const h of q.heroes) positionAt(h, people[0]);
+  ticks(s, 10, use, use);
+  check(
+    q.jobs[0] === 2 && q.heroes.every((h) => h.gear[0] === 2 && h.xp === 1),
+  );
+  const next = race("rpg");
+  restore(next, JSON.parse(JSON.stringify(pack(q))));
+  ticks(next, 5, use, use);
+  for (const h of next.quest.heroes) positionAt(h, chests[0]);
+  ticks(next, 1, walking);
+  ticks(next, 3, use, use);
+  check(
+    next.quest.heroes.every((h) => h.xp === 1 && !h.power && h.gear[0] === 2),
+  );
+});
+Deno.test("all contracts accept earlier exploration, kills and chest progress", () => {
+  const s = race("rpg"), q = s.quest, h = q.heroes[0];
+  ticks(s, 1, walking);
+  q.life = q.life.map(() => 0);
+  q.opened = 3;
+  q.heroes[1].visited = (1 << sites.length) - 1;
+  for (const p of people) {
+    positionAt(h, p);
+    ticks(s, 1, use);
+    check(q.jobs[p.id] === 1);
+    ticks(s, 1, walking);
+    ticks(s, 1, use);
+    ticks(s, 1, walking);
+  }
+  check(
+    q.jobs.every((j) => j === 2) &&
+      q.heroes.every((h) =>
+        h.level === 2 && h.xp === 2 && h.gear.every((t) => t === 4)
+      ),
+  );
+});
+Deno.test("weapon, armor and charm affect damage while pickups survive a reload", () => {
+  const base = duel(), equipped = duel();
+  equipped.h.gear = [2, 2, 2];
+  for (const d of [base, equipped]) ticks(d.s, 19, attack);
+  check(base.e.hp - equipped.e.hp === 10);
+  for (const d of [base, equipped]) {
+    d.h.freeze = d.e.freeze = 0;
+    d.e.recoil = 0;
+    d.e.wind = 1;
+    ticks(d.s, 1, walking);
+    ticks(d.s, 1, [0, 0, 0, 0, 0, 0, 1, 0, 0]);
+  }
+  check(equipped.h.hp - base.h.hp === 4 && base.e.hp - equipped.e.hp === 34);
+  const { s, h, e } = duel();
+  e.hp = 1;
+  ticks(s, 19, attack);
+  check(s.quest.drops[0]?.type === "gear" && s.quest.life[0] === 0);
+  const next = race("rpg", [0]);
+  restore(next, pack(s.quest));
+  const restored = next.quest.heroes[0];
+  check(restored.xp === h.xp);
+  positionAt(restored, next.quest.drops[0]);
+  ticks(next, 2, walking);
+  check(
+    restored.gear[0] === 1 && !next.quest.drops.length &&
+      !next.quest.foes.some((e) => e.slot === 0),
+  );
+});
+function memorySlot() {
+  const map = new Map();
+  const store = {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, value),
+  };
+  const open = (id = "test", seats = [0]) => openSlot(id, seats, () => store);
+  return { map, store, open };
+}
+Deno.test("autosave checkpoints, health, talent and gear without serializing active combat", () => {
+  const { open } = memorySlot();
+  const slot = open(), s = race("rpg", [0]), q = s.quest, h = q.heroes[0];
+  positionAt(h, sites[5]);
+  ticks(s, 1, walking);
+  Object.assign(h, {
+    gear: [3, 2, 1],
+    hp: 74,
+    xp: 2,
+    level: 3,
+    power: 2,
+    talent: 1,
+    attack: 42,
+    evade: 4,
+  });
+  check(slot.write(q, 10) === "已自动保存");
+  h.x += 1;
+  slot.write(q, 50);
+  check(open().data.heroes[0].x !== h.x);
+  slot.write(q, 51, true);
+  const next = race("rpg", [0]);
+  restore(next, open().data);
+  const copy = next.quest.heroes[0];
+  check(copy.x === h.x && copy.visited === h.visited && copy.checkpoint === 5);
+  check(
+    copy.hp === 74 && copy.level === 3 && copy.talent === 1 &&
+      copy.gear.join() === "3,2,1" && !copy.evade && !copy.attack,
+  );
+  check(!open("mage", [1]).data && !open("split", [0, 1]).data);
+  h.hp = 0;
+  h.revive = 140;
+  slot.write(q, 52, true);
+  const revived = race("rpg", [0]);
+  restore(revived, open().data);
+  check(
+    revived.quest.heroes[0].hp === h.max &&
+      range(revived.quest.heroes[0], sites[5]) < 4,
+  );
+});
+Deno.test("unreadable, stale or denied storage never wipes an existing slot", () => {
+  const { map, open, store } = memorySlot();
+  const s = race("rpg", [0]);
+  ticks(s, 1, walking);
+  const older = open(), slot = open();
+  slot.write(s.quest, 5);
+  const [key] = map.keys(), first = map.get(key);
+  s.quest.heroes[0].power = 2;
+  check(older.write(s.quest, 6).includes("其他窗口") && map.get(key) === first);
+  slot.write(s.quest, 7, true);
+  map.set(key, "{");
+  check(open().data.heroes[0].power === 0);
+  map.set(key + "/previous", "invalid");
+  const broken = open();
+  check(broken.blocked);
+  broken.write(s.quest, 8);
+  check(map.get(key) === "{");
+  map.set(key, first);
+  store.setItem = () => {
+    throw Error("quota");
+  };
+  check(
+    open().write(s.quest, 12).includes("未能保存") && map.get(key) === first,
+  );
+  check(
+    openSlot("no-storage", [1], () => {
+      throw Error("blocked");
+    }).blocked,
+  );
+});
+Deno.test("unsupported and malformed snapshots are rejected before state changes", () => {
+  const s = race("rpg", [0]);
+  ticks(s, 1, walking);
+  for (
+    const edit of [
+      (d) => d.version = 9,
+      (d) => d.heroes[0].level = 999,
+      (d) => d.heroes[0].gear[1] = -1,
+      (d) => d.heroes[0].z = Infinity,
+      (d) => d.drops = [{ source: 0, x: 0, z: 0 }],
+      (d) => d.jobs[1] = 4,
+      (d) => d.heroes[0].visited = 0,
+      (d) => d.heroes[1] = d.heroes[0],
+    ]
+  ) {
+    const bad = pack(s.quest);
+    edit(bad);
+    let rejected = false;
+    try {
+      restore(s, bad);
+    } catch {
+      rejected = true;
+    }
+    check(rejected && s.quest.heroes[0].level === 1);
+  }
 });

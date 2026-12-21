@@ -1,3 +1,4 @@
+import { restore, validate } from "./saves.js";
 import { range } from "./world.js";
 import { tapSlots } from "./input.js";
 import { advance, race } from "./physics.js";
@@ -7,7 +8,7 @@ const send = (s, m) => {
 };
 const neutral = () => [0, 0, 0, 0];
 
-export function connect(socket, code, mode) {
+export function connect(socket, code, mode, resume = false) {
   let room, seat;
   function close(reason) {
     if (!room) return;
@@ -25,7 +26,7 @@ export function connect(socket, code, mode) {
   socket.onopen = () => {
     if (code) {
       room = rooms.get(code);
-      if (!room || room.players.length !== 1) {
+      if (!room || room.awaitingSave || room.players.length !== 1) {
         room = null;
         send(socket, { error: "房间不存在或已满" });
         socket.close();
@@ -49,6 +50,7 @@ export function connect(socket, code, mode) {
       seat = 0;
       room = {
         mode,
+        awaitingSave: resume && mode === "rpg",
         players: [socket],
         code,
         inputs: [neutral(), neutral()],
@@ -58,11 +60,23 @@ export function connect(socket, code, mode) {
       };
       rooms.set(code, room);
     }
-    send(socket, { seat, code, mode: room.mode });
+    if (!room.awaitingSave) send(socket, { seat, code, mode: room.mode });
   };
   socket.onclose = () => close("对方已离开，请重新建房");
   socket.onmessage = ({ data }) => {
-    if (!room || typeof data !== "string" || data.length > 256) return;
+    if (!room || typeof data !== "string") return;
+    if (room.awaitingSave && seat === 0) {
+      if (data.length > 8192) return close("存档过大，已取消建房");
+      try {
+        room.saved = validate(JSON.parse(data), [0, 1]);
+        room.awaitingSave = false;
+        send(socket, { seat, code, mode: room.mode });
+      } catch {
+        close("房主存档无效，已取消建房");
+      }
+      return;
+    }
+    if (data.length > 256) return;
     let input;
     try {
       input = JSON.parse(data);
@@ -70,7 +84,7 @@ export function connect(socket, code, mode) {
       return;
     }
     if (
-      !Array.isArray(input) || ![4, 8, 9, 11, 13].includes(input.length) ||
+      !Array.isArray(input) || ![4, 8, 9, 11, 13, 14].includes(input.length) ||
       !input.every((n, i) =>
         Number.isFinite(n) && n >= (i === 0 || i === 5 || i === 8 ? -1 : 0) &&
         n <= 1
@@ -88,6 +102,7 @@ export function connect(socket, code, mode) {
 }
 function start(room) {
   const state = race(room.mode);
+  if (room.saved) restore(state, room.saved);
   let last = performance.now();
   room.timer = setInterval(() => {
     const now = performance.now();
@@ -118,7 +133,8 @@ export function visibleState(state, seat) {
       foes: q.foes.filter(near),
       fallen: q.fallen.filter(near),
       hazards: q.hazards.filter(near),
-      drops: q.drops.filter(near),
+      // The host persists even distant, uncollected loot.
+      drops: seat === 0 ? q.drops : q.drops.filter(near),
     },
   };
 }

@@ -16,6 +16,11 @@ const files = new Map(
     "island.js",
     "compass.js",
     "quest.js",
+    "adventure.js",
+    "saves.js",
+    "slots.js",
+    "village.js",
+    "journal.js",
     "equipment.js",
     "feedback.js",
     "assets/Lich.glb",
@@ -58,6 +63,7 @@ export function handle(req) {
       socket,
       url.searchParams.get("room"),
       url.searchParams.get("mode") === "rpg" ? "rpg" : "race",
+      url.searchParams.get("resume") === "1",
     );
     return response;
   }

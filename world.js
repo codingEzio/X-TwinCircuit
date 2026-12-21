@@ -77,6 +77,7 @@ const posts = [
   [-114, -89, "caster"],
   [-67, -93, "guard"],
 ];
+export const royalPost = posts.findIndex((p) => p[2] === "boss");
 export const population = posts.length;
 export function patrols(coop) {
   return posts.map(([x, z, type], slot) => {
