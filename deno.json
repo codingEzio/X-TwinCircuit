@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "start": "sh -c 'if [ -x scripts/install-service.sh ]; then exec ../.runtime/run-project.sh X-TwinCircuit frontend -- deno task play; else exec deno task play; fi'",
+    "test": "deno lint *.js && deno test --allow-read=assets --allow-net=127.0.0.1 test.js",
+    "install": "sh -c 'if [ -x scripts/install-service.sh ]; then exec scripts/install-service.sh --install; else exec deno task setup; fi'",
+    "wasm": "mkdir -p assets && rustc --edition=2021 --target wasm32-unknown-unknown --crate-type=cdylib -C opt-level=3 -C panic=abort -C strip=symbols kernels.rs -o assets/kernels.wasm",
+    "play": "deno run --allow-read=. --allow-env=PROJECT_PORT --allow-sys=networkInterfaces --allow-net=0.0.0.0 server.js",
+    "models": "python3 scripts/assets.py",
+    "setup": "pnpm install --frozen-lockfile && deno task wasm && deno task models"
+  }
+}

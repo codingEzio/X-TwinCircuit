@@ -1,0 +1,12 @@
+Local/
+node_modules/
+.DS_Store
+# Generated assets, machine-specific services and local development records
+assets/
+__pycache__/
+process-compose.yaml
+deploy/
+scripts/install-service.sh
+TASKS.md
+ERRORLOG.txt
+.env*

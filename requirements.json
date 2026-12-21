@@ -1,0 +1,92 @@
+{
+  "platforms": [
+    "macOS",
+    "Linux"
+  ],
+  "setup": "macOS or Linux with Deno 2, pnpm 12, Rust (tested with 1.99.1 and wasm32-unknown-unknown), Python 3.9+ and curl. Run rustup target add wasm32-unknown-unknown then deno task setup. First setup needs npm registry and Mint network access.",
+  "build": "deno task setup installs pinned packages, builds assets/kernels.wasm with rustc (no crates) and generates GLBs from verified CC0 meshes cached in Local/mint. Rebuild independently with deno task wasm or deno task models.",
+  "run": "PROJECT_PORT=8080 deno task play. Set an unused TCP port. Stop with Ctrl+C. The server listens on all IPv4 interfaces. Keep it on a trusted LAN.",
+  "test": "deno task test lints JS and uses the bundled Wasm with read access to assets and isolated loopback sockets.",
+  "deploy": "Self-hosted foreground process. Only play and test require Deno after setup. No external service or account is required.",
+  "client": "WebGL 2, WebAssembly, WebSocket, optional Web Audio, optional standard Gamepad API. No network beyond trusted LAN after setup. Room state lives in RAM.",
+  "dependencies": [
+    {
+      "date": "2026-12-21",
+      "purpose": "3D renderer",
+      "package": "three",
+      "version": "0.187.0",
+      "source": "npm via pnpm",
+      "license": "MIT",
+      "notice": "node_modules/three/LICENSE"
+    },
+    {
+      "date": "2026-12-21",
+      "package": "rustc, wasm32-unknown-unknown",
+      "version": "1.99.1",
+      "purpose": "Compile movement, stone noise and foley for the client and server.",
+      "source": "https://www.rust-lang.org/",
+      "license": "MIT OR Apache-2.0",
+      "files": [
+        "assets/kernels.wasm"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "package": "Mint Female Knight in Armor",
+      "license": "CC0-1.0",
+      "source": "https://mint.gg/free-3d-models/female-knight-in-armor",
+      "version": "sha256:8b00434177fbfc201b168d8d2e057aa9de1d09e14e030e1e577c0e11087d0e43",
+      "purpose": "Original mesh and textures. Local rig and combat clips baked by scripts/rig_heroes.py.",
+      "files": [
+        "assets/Knight.glb"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "package": "Mint Female Sorceress",
+      "license": "CC0-1.0",
+      "source": "https://mint.gg/free-3d-models/female-sorceress",
+      "version": "sha256:35de869102383ff7fd051d8b9609165112aafee8cfd943f56cfb9e8da5e5ce89",
+      "purpose": "Original mesh and textures. Local rig and combat clips baked by scripts/rig_heroes.py.",
+      "files": [
+        "assets/Mage.glb"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "package": "Mint Armored Skeleton Knight",
+      "source": "https://mint.gg/free-3d-models/armored-skeleton-knight",
+      "license": "CC0-1.0",
+      "version": "sha256:4cb57fff5d10744a24361f638c19caf9bfb6b8a0aacfb6c3995441b1e9af3500",
+      "rig": "legion",
+      "purpose": "Enemy mesh and textures, custom skin and combat animations via scripts/rig_legion.py",
+      "files": [
+        "assets/Revenant.glb"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "package": "Mint Lich Undead Sorcerer",
+      "source": "https://mint.gg/free-3d-models/lich-undead-sorcerer",
+      "license": "CC0-1.0",
+      "version": "sha256:657322e9f2f7053523c76b4d9281bc2d692dfcd6d2fac384df7677ef17956b51",
+      "rig": "legion",
+      "purpose": "Enemy mesh and textures, custom skin and combat animations via scripts/rig_legion.py",
+      "files": [
+        "assets/Lich.glb"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "package": "Mint Fantasy Paladin",
+      "license": "CC0-1.0",
+      "source": "https://mint.gg/free-3d-models/fantasy-paladin-character",
+      "version": "sha256:9226e50a8100e1fd9db3a0802254613054363aa6b06e6a51a4c647ab75aca35b",
+      "purpose": "Temple statues",
+      "files": [
+        "assets/Paladin.glb"
+      ],
+      "rig": "static"
+    }
+  ]
+}
