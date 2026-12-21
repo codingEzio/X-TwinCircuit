@@ -1,0 +1,591 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #101923;
+  color: white;
+  font: 16px system-ui,sans-serif;
+}
+canvas,
+main,
+#hud {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+main {
+  background: linear-gradient(90deg,#091329fa,#091329c9 26%,transparent 72%);
+  padding: 6vh 6vw;
+  overflow: auto;
+}
+small {
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+h1 {
+  font: italic 1000 clamp(54px,min(9vw,12vh),134px)/.83 'Arial Black',system-ui;
+  letter-spacing: -.075em;
+  margin: 4vh 0 5vh;
+  transform: skew(-6deg);
+}
+em {
+  color: #f5ff57;
+}
+section,
+article,
+footer {
+  width: min(370px,88vw);
+}
+button,
+input {
+  border: none;
+  border-radius: 8px;
+  background: #eff4ff;
+  color: #101528;
+  padding: 0 18px;
+  font: bold 17px system-ui;
+  height: 54px;
+}
+button {
+  cursor: pointer;
+  transition: transform .12s,background .12s;
+}
+button:hover {
+  background: #aeeaff;
+}
+button:active {
+  transform: scale(.97);
+}
+section > button,
+article button {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 10px;
+}
+#local,
+form button {
+  background: #f5ff57;
+}
+#local:hover,
+form button:hover {
+  background: white;
+}
+span {
+  float: right;
+}
+form {
+  display: flex;
+  gap: 9px;
+}
+input {
+  min-width: 0;
+  flex: 1;
+  font: 18px monospace;
+}
+strong {
+  font: bold 48px monospace;
+  color: #f5ff57;
+}
+footer,
+#share {
+  font-size: 14px;
+  line-height: 1.95;
+  text-shadow: 0 1px 4px #001;
+}
+#error {
+  color: #ffc396;
+}
+#hud:not([hidden]) {
+  display: flex;
+  pointer-events: none;
+}
+aside {
+  flex: 1;
+  position: relative;
+  text-shadow: 0 2px 6px #000;
+  font-weight: 800;
+  padding: 18px;
+  background: linear-gradient(#0611278c,transparent 25%,transparent
+    75%,#06112788);
+}
+aside + aside {
+  border-left: 3px solid white;
+}
+aside b {
+  font: italic 900 38px system-ui;
+  position: absolute;
+  left: 5%;
+  bottom: 6%;
+}
+aside small {
+  font-size: 12px;
+}
+aside strong {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  white-space: nowrap;
+  font: italic 900 clamp(24px,4vw,65px) system-ui;
+}
+nav {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+}
+nav button,
+output {
+  display: inline-block;
+  background: #142438ce;
+  color: white;
+  font-size: 13px;
+  height: 44px;
+  padding: 0 12px;
+  line-height: 44px;
+  border-radius: 8px;
+}
+nav button:hover {
+  background: #30415d;
+}
+@media (max-aspect-ratio:11/10) {
+  #hud {
+    flex-direction: column;
+  }
+  aside + aside {
+    border: none;
+    border-top: 3px solid white;
+  }
+  main {
+    background: #091329a6;
+  }
+  aside b {
+    font-size: 25px;
+  }
+  nav {
+    bottom: auto;
+    top: 8px;
+  }
+  output {
+    display: none;
+  }
+}
+@media (max-height:620px) {
+  main {
+    padding-top: 4vh;
+  }
+  h1 {
+    font-size: 47px;
+    margin: 15px 0;
+  }
+  button,
+  input {
+    height: 44px;
+  }
+  footer {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  button {
+    transition: none;
+  }
+  button:active {
+    transform: none;
+  }
+}
+#map {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 100px;
+  background: #0b1527b8;
+  border-radius: 15px;
+  pointer-events: none;
+}
+#map:before {
+  content: "";
+  position: absolute;
+  border: 5px solid #ffffff83;
+  inset: 7px 17px;
+  border-radius: 25px;
+}
+#map i {
+  position: absolute;
+  left: -1px;
+  top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 100%;
+  background: #ff481e;
+  border: 1px solid white;
+}
+#map i + i {
+  background: #00bcff;
+}
+@media (max-aspect-ratio:11/10) {
+  #map {
+    left: auto;
+    right: 8px;
+    transform: none;
+  }
+}
+@media (max-width:740px) and (min-aspect-ratio:11/10) {
+  #map,
+  output {
+    display: none;
+  }
+  aside b {
+    font-size: 22px;
+  }
+  nav {
+    bottom: auto;
+    top: 54px;
+  }
+}
+@media (min-aspect-ratio:11/10) {
+  aside + aside b {
+    left: 52px;
+  }
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 11px;
+  background: #0c1638b8;
+  padding: 5px;
+  border-radius: 10px;
+}
+.tabs button {
+  flex: 1;
+  background: transparent;
+  color: white;
+  height: 44px;
+  padding: 0;
+  font-size: 15px;
+}
+.tabs [aria-pressed=true] {
+  background: #64f3db;
+  color: #0e2230;
+}
+#solo {
+  background: #f5ff57;
+}
+#local {
+  background: #f7fbff;
+}
+#host {
+  background: #253553;
+  color: #fff;
+}
+#host:hover {
+  background: #38507c;
+}
+main {
+  padding: 4vh 5vw;
+  background: linear-gradient(90deg,#040e25fc,#0c1531cc 28%,transparent 72%);
+}
+h1 {
+  font-size: clamp(48px,min(8vw,10vh),109px);
+  margin: 2.8vh 0 3vh;
+}
+footer {
+  font-size: 13px;
+}
+.quest {
+  font-size: 14px;
+  padding: 14px;
+}
+.stats,
+.region,
+.guide {
+  width: max-content;
+  border-radius: 10px;
+  background: #09132ad1;
+  line-height: 1.6;
+  padding: 8px 13px;
+}
+.region {
+  margin-top: 5px;
+  color: #ffda84;
+}
+.guide {
+  position: absolute;
+  bottom: 16px;
+  left: 14px;
+  font-size: 13px;
+}
+meter {
+  width: 94px;
+  height: 14px;
+  accent-color: #61efac;
+}
+meter::-webkit-meter-optimum-value {
+  background: #61efac;
+}
+.mana::-webkit-meter-optimum-value {
+  background: #48dcff;
+}
+@media (max-height:700px) {
+  main {
+    padding: 12px 4vw;
+  }
+  h1 {
+    font-size: 43px;
+    margin: 11px 0;
+  }
+  button,
+  input {
+    height: 44px;
+  }
+  footer {
+    line-height: 1.5;
+  }
+  section > button {
+    margin-bottom: 6px;
+  }
+  #error:empty {
+    display: none;
+  }
+  footer {
+    margin-top: 8px;
+  }
+}
+@media (max-width:1050px) {
+  .quest {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .guide {
+    font-size: 11px;
+    bottom: 10px;
+    left: 8px;
+  }
+  .guide,
+  .region,
+  .stats {
+    padding: 5px 8px;
+  }
+  nav button,
+  output {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}
+@media (max-width:950px) {
+  output {
+    display: none;
+  }
+}
+@media (max-aspect-ratio:11/10) {
+  main {
+    background: #06122a99;
+  }
+  nav {
+    top: 8px;
+    bottom: auto;
+  }
+}
+.perk {
+  border: 1px solid #ffe393;
+  width: max-content;
+  background: #322443f5;
+  color: #ffe393;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.hurt {
+  box-shadow: inset 0 0 46px #f42c5d9c;
+}
+@media (max-height:550px),(max-aspect-ratio:11/10) {
+  .perk {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+  .quest .region {
+    margin-top: 1px;
+  }
+}
+#class {
+  float: right;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  padding: 5px 10px;
+  cursor: pointer;
+  background: #132343;
+  border-radius: 6px;
+  margin: 0 0 5px;
+}
+#class[hidden] {
+  display: none;
+}
+#mage {
+  height: 17px;
+  width: 17px;
+  accent-color: #64f3db;
+}
+#solo {
+  clear: both;
+}
+@media (max-height:640px) {
+  #class {
+    padding: 3px 8px;
+  }
+  .tabs {
+    margin-bottom: 4px;
+  }
+  main {
+    padding-top: 6px;
+  }
+  h1 {
+    margin: 7px 0;
+  }
+}
+.drive {
+  font-size: 12px;
+  margin-top: 4px;
+}
+@media (max-aspect-ratio:11/10) {
+  aside:not(.quest) {
+    padding: 12px 104px 0 10px;
+    font-size: 13px;
+  }
+}
+@media (max-width:740px) and (min-aspect-ratio:11/10) {
+  nav {
+    top: auto;
+    bottom: 5px;
+  }
+  nav button {
+    height: 34px;
+    line-height: 34px;
+  }
+  aside {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .quest .guide {
+    bottom: 46px;
+  }
+  .quest .perk {
+    font-size: 11px;
+  }
+  aside + aside b {
+    left: 8px;
+  }
+}
+canvas {
+  touch-action: none;
+}
+.reticle,
+.impact {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  top: 50%;
+  font-size: 16px;
+  color: #fff8d5;
+  text-shadow: 0 1px 4px #111;
+}
+.impact {
+  top: 39%;
+  font-size: clamp(17px,2vw,28px);
+  font-weight: 950;
+  font-style: italic;
+  color: #ffe088;
+  white-space: nowrap;
+}
+.energy::-webkit-meter-optimum-value {
+  background: #ffca55;
+}
+.quest .guide {
+  font-size: clamp(11px,1vw,14px);
+}
+.quest .stats {
+  font-size: 12px;
+  line-height: 1.45;
+}
+@media (max-width:1080px) and (min-aspect-ratio:11/10) {
+  .quest .guide {
+    bottom: 62px;
+  }
+  nav {
+    bottom: 8px;
+  }
+  #hud .stats meter {
+    width: 67px;
+  }
+}
+
+main :focus-visible, main button:focus, main label:focus-within, main input:focus {
+ outline:3px solid #64ffe3;
+ outline-offset:3px;
+}
+body {overscroll-behavior:none}
+#hud .guide{max-width:calc(100% - 24px)}
+
+#actions {display:none}
+.trackpad #actions {
+ display:grid;
+ grid-template-columns:repeat(6,1fr);
+ position:fixed;
+ bottom:max(14px,env(safe-area-inset-bottom));
+ left:14px;
+ gap:4px;
+ padding:8px;
+ background:#07121eee;
+ border-radius:12px;
+ color:#e9ecfb;
+ font-size:12px;
+}
+#actions span {grid-column:1/-1; padding:2px 5px 5px}
+#actions button {
+ min-height:44px; min-width:44px; padding:0 10px; border-radius:7px;
+ color:#ffe5ae; background:#283649; font-size:14px; text-align:center;
+}
+#actions button:hover,#actions button[aria-pressed=true]{color:#141420;background:#ffdf88}
+.trackpad .guide {display:none}
+@media(max-width:670px){
+ .trackpad #actions{bottom:66px;left:4px;gap:2px;padding:5px}
+ #actions button{padding:0 5px}
+}
+
+#actions .upgrades{grid-column:1/-1}
+.trackpad .perk{display:none}
+
+#sound {
+ position:fixed; right:12px; top:12px; height:44px; padding:0 14px;
+ border-radius:8px; background:#142438ed; color:#fff2c8; font-size:14px;
+}
+
+aside > div {display:contents}
+.compass {display:none}
+.quest .compass {
+  display:block;
+  position:absolute;
+  inset:14px 14px auto auto;
+  width:clamp(100px,12vw,165px);
+  height:auto;
+  border-radius:50%;
+  border:2px solid #d7bc87;
+  box-shadow:0 4px 22px #09121980;
+}
+.quest strong {font-size:clamp(16px,2vw,32px);color:#ffdf94}
+#hud:has(aside + aside:not([hidden])) .compass {width:clamp(80px,9vw,128px)}
+#sound {top:auto;bottom:68px}
+@media(max-width:470px),(max-height:520px){
+ .quest .compass {inset:8px 8px auto auto;width:84px}
+ .quest .region {font-size:11px;padding:4px 8px}
+}
+@media (max-aspect-ratio:11/10) {
+  #hud:has(.quest) ~ nav {top:auto;bottom:8px}
+  #hud .quest .guide {bottom:60px}
+}
