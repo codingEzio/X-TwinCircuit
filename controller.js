@@ -35,7 +35,7 @@ export class Buttons {
   }
 }
 
-export function menuPad(edge, waiting, adventure) {
+export function menuPad(edge, waiting, adventure, changeJourney) {
   const get = (id) => document.getElementById(id);
   if (waiting) {
     if (edge(1)) get("cancel").click();
@@ -52,6 +52,10 @@ export function menuPad(edge, waiting, adventure) {
   const index = items.indexOf(document.activeElement);
   if (edge(4) || edge(5)) get(adventure ? "race" : "adventure").click();
   if (edge(2) && adventure) get("mage").click();
+  if (index !== 3 && adventure && (edge(14) || edge(15))) {
+    changeJourney(edge(14) ? -1 : 1);
+    return;
+  }
   if (index === 3) {
     if (edge(1)) {
       code.value = "";

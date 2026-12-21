@@ -117,6 +117,10 @@ export function feedback() {
   const previous = [{}, {}];
   return (h, id, pad, pan = 0) => {
     const last = previous[id];
+    if (h.chime && h.chime !== last.chime) {
+      cue("magic", .26, 1.62, pan);
+      last.chime = h.chime;
+    }
     if (h.steps && h.steps !== last.steps) {
       const pitch = h.steps % 2 ? .91 : 1.08;
       cue("step", h.sprinting ? .34 : .21, pitch, pan);

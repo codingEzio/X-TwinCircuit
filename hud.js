@@ -1,3 +1,4 @@
+import { logbook } from "./journal.js";
 import { compass } from "./compass.js";
 import { sites } from "./world.js";
 import { length, step, track } from "./physics.js";
@@ -88,7 +89,7 @@ export function updateHud(state, views, active, cameras, connection, respond) {
         ' MP<br><meter class="energy" max="100" value="' +
         Math.floor(h.stamina) + '"></meter> ' + Math.ceil(h.stamina) +
         ' 体力</div><div class="region">' + title + "</div>" + talent +
-        "<strong>" + event +
+        logbook(q, h, id, cameras[i], pad, i) + "<strong>" + event +
         '</strong><div class="reticle">＋</div><div class="impact">' +
         status + '</div><div class="guide">' + toggle + " " + camera +
         " · " + mode +

@@ -8,7 +8,7 @@
   "run": "PROJECT_PORT=8080 deno task play. Set an unused TCP port. Stop with Ctrl+C. The server listens on all IPv4 interfaces. Keep it on a trusted LAN.",
   "test": "deno task test lints JS and uses the bundled Wasm with read access to assets and isolated loopback sockets.",
   "deploy": "Self-hosted foreground process. Only play and test require Deno after setup. No external service or account is required.",
-  "client": "WebGL 2, WebAssembly, WebSocket, optional Web Audio, optional standard Gamepad API. No network beyond trusted LAN after setup. Room state lives in RAM.",
+  "client": "WebGL 2, WebAssembly, WebSocket, optional Web Audio, optional standard Gamepad API. No network beyond trusted LAN after setup. Room simulation runs in RAM. RPG saves use browser localStorage on the host origin. Guests resume with the host. No save database or file storage.",
   "dependencies": [
     {
       "date": "2026-12-21",

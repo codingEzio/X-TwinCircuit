@@ -1,3 +1,6 @@
+import { changeJourney, getSlot, refreshSlots, reportSave } from "./slots.js";
+import { restore } from "./saves.js";
+import { nearby } from "./adventure.js";
 import { bindTrackpad, center, freshView, lock, updateView } from "./camera.js";
 import { Buttons, menuPad } from "./controller.js";
 import { panels, updateHud } from "./hud.js";
@@ -38,6 +41,28 @@ fetch("/lan").then((r) => r.json()).then((address) => {
 });
 
 let startAdventure = true;
+let save = null;
+function autosave(force = false) {
+  if (!save || !views.length) return;
+  // Never persist an interpolated or filtered guest frame.
+  const q = connection ? snapshots.at(-1)?.state.quest : state.quest;
+  const note = save.write(q, performance.now(), force);
+  if (
+    note &&
+    (force || note !== "已自动保存" || q.changes !== save.shown || save.failed)
+  ) {
+    save.failed = note !== "已自动保存";
+    reportSave(note);
+    save.shown = q.changes;
+  }
+}
+addEventListener("pagehide", () => autosave(true));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) autosave(true);
+});
+addEventListener("storage", () => {
+  if (!views.length) refreshSlots(startAdventure);
+});
 const cameras = [freshView(), freshView()];
 const buttons = [new Buttons(), new Buttons()];
 let respond = feedback();
@@ -61,6 +86,7 @@ function aimKey(i, reset) {
 }
 function choose(value) {
   startAdventure = value;
+  refreshSlots(startAdventure);
   $("#adventure").setAttribute("aria-pressed", String(value));
   $("#race").setAttribute("aria-pressed", String(!value));
   state.quest.heroes[0].active = value;
@@ -80,7 +106,20 @@ function play(ids) {
     b.exitSince = null;
   }
   clearDrag();
-  if (!connection) state = race(startAdventure ? "rpg" : "race", ids);
+  if (!connection) {
+    state = race(startAdventure ? "rpg" : "race", ids);
+    save = startAdventure
+      ? getSlot(ids.length === 1 ? "solo" : "local", ids)
+      : null;
+    if (save?.data) restore(state, save.data);
+  }
+  if (save?.data) {
+    ids.forEach((id, i) => cameras[i].yaw = Math.PI - save.data.heroes[id].yaw);
+  }
+  reportSave(
+    save?.warning ||
+      (connection && seat === 1 && startAdventure ? "进度由房主保存" : ""),
+  );
   document.activeElement?.blur();
 
   views = ids;
@@ -96,6 +135,9 @@ function play(ids) {
   keys.clear();
 }
 function leave(message = "") {
+  autosave(true);
+  save = null;
+  reportSave("");
   const socket = connection;
   connection = null;
   socket?.close();
@@ -119,10 +161,16 @@ function online(code) {
   $("section").hidden = true;
   $("strong").textContent = "连接中…";
   $("#share").textContent = $("#error").textContent = "";
+  save = !code && startAdventure ? getSlot("host", [0, 1]) : null;
+
   const ws = connection = new WebSocket(
     location.origin.replace(/^http/, "ws") + "/socket" +
-      (code ? "?room=" + code : "?mode=" + (startAdventure ? "rpg" : "race")),
+      (code ? "?room=" + code : "?mode=" + (startAdventure ? "rpg" : "race") +
+        (save?.data ? "&resume=1" : "")),
   );
+  ws.onopen = () => {
+    if (connection === ws && save?.data) ws.send(JSON.stringify(save.data));
+  };
   const timer = setTimeout(() => {
     if (connection === ws && ws.readyState !== 1) leave("连接超时，请重试");
   }, 8000);
@@ -183,6 +231,7 @@ tools.onclick = (e) => {
   const action = e.target.dataset.action;
   if (!action) return;
   if (action === "lock") aimKey(0, false);
+  else if (action === "book") cameras[0].book = !cameras[0].book;
   else if (action === "view") toggleView(0);
   else taps.add(action);
 };
@@ -205,6 +254,8 @@ onkeydown = (e) => {
           "KeyC",
           "KeyH",
           "KeyV",
+          "KeyZ",
+          "KeyY",
           "KeyP",
           "KeyQ",
           "KeyE",
@@ -214,6 +265,10 @@ onkeydown = (e) => {
           e.code,
         )
       ) taps.add(e.code);
+      if (startAdventure && (e.code === "Tab" || e.code === "Backspace")) {
+        const i = e.code === "Tab" ? 0 : 1;
+        if (i < views.length) cameras[i].book = !cameras[i].book;
+      }
       if (e.code === "KeyT" || e.code === "KeyG") aimKey(0, e.code === "KeyG");
       if (e.code === "KeyU" || e.code === "KeyO") aimKey(1, e.code === "KeyO");
       if (e.code === "KeyF") toggleView(0);
@@ -221,7 +276,8 @@ onkeydown = (e) => {
     }
     keys.add(e.code);
     if (
-      e.code === "Space" || e.code === "Enter" || e.code.startsWith("Arrow")
+      e.code === "Tab" || e.code === "Backspace" || e.code === "Space" ||
+      e.code === "Enter" || e.code.startsWith("Arrow")
     ) e.preventDefault();
   }
 };
@@ -304,7 +360,7 @@ function frame(now) {
   if (!views.length) {
     const menuSeat = active[0] ? 0 : 1;
     if (active[menuSeat] && buttons[menuSeat].previous) {
-      menuPad(edges[menuSeat], !!connection, startAdventure);
+      menuPad(edges[menuSeat], !!connection, startAdventure, changeJourney);
     }
     const status =
       document.activeElement === document.querySelector("form input") &&
@@ -345,6 +401,11 @@ function frame(now) {
         if (pressed(15)) aimKey(i, false);
         if (pressed(14)) aimKey(i, true);
         view.suppressJump = !buttons[i].released;
+        if (pressed(8)) view.book = !view.book;
+        if (!pad?.buttons[0]?.pressed) view.contextUse = false;
+        if (pressed(0) && !view.suppressJump) {
+          view.contextUse = !!nearby(state.quest, hero);
+        }
         updateView(
           view,
           pad,
@@ -376,6 +437,7 @@ function frame(now) {
       }
     }
     if (views.length) {
+      autosave();
       draw(state, views, ratio, cameras);
       updateHud(state, views, active, cameras, !!connection, respond);
       frames++;

@@ -1,7 +1,8 @@
+import { village } from "./village.js";
 import { elevation, patrols, population, range } from "./world.js";
 import { island } from "./island.js";
 import { abbey, halo } from "./abbey.js";
-import { equip } from "./equipment.js";
+import { equip, finishWeapon } from "./equipment.js";
 import * as T from "./three.module.js";
 import { GLTFLoader } from "./loaders/GLTFLoader.js";
 import { clone } from "./utils/SkeletonUtils.js";
@@ -129,7 +130,7 @@ function actor(scene, team) {
   if (ward) ward.scale.z = .26;
   let mixer, actions, current, lastAttack = -1;
   const materials = [];
-  let diadem;
+  let diadem, blade;
 
   function load(gltf) {
     const body = clone(gltf.scene);
@@ -142,7 +143,7 @@ function actor(scene, team) {
       m.material.roughness = .86;
       materials.push(m.material);
     });
-    if (team !== 2) equip(body, team);
+    if (team !== 2) blade = equip(body, team);
     else if (body.getObjectByName("Revenant")) {
       const head = body.getObjectByName("Head");
       diadem = new T.Group();
@@ -182,6 +183,7 @@ function actor(scene, team) {
   function update(c, dt) {
     root.visible = !!c && (team === 2 || c.active);
     if (!root.visible) return;
+    if (blade) finishWeapon(blade, c.gear[0]);
     if (diadem) diadem.visible = !!c.boss;
     root.userData.slot = c.slot;
     root.userData.fallen = !!c.life;
@@ -413,6 +415,7 @@ export function realm() {
   const heroes = [actor(scene, 0), actor(scene, 1)],
     posts = patrols(false),
     foes = posts.map(() => actor(scene, 2));
+  const town = village(scene, glow);
   const loader = new GLTFLoader();
 
   loader.load("/assets/Paladin.glb", (g) => {
@@ -451,6 +454,7 @@ export function realm() {
       loader.load(
         "/assets/" + name + ".glb",
         (g) => {
+          if (i < 2) town.load(g, i);
           for (
             const a of i >= 2
               ? foes.filter((_, slot) => posts[slot].caster === (i === 3))
@@ -504,6 +508,7 @@ export function realm() {
     previous = q.time;
 
     preview = q.preview;
+    town.update(q, dt, calm.matches);
     animate(calm.matches ? 0 : q.time);
     zones.forEach(({ base, edge, blast }, i) => {
       const z = q.hazards[i];
@@ -579,7 +584,10 @@ export function realm() {
       const d = q.drops[i];
       m.visible = !!d;
       if (!d) return;
-      m.material.color.set(d.type === "heart" ? 0x64ff96 : 0xffce42);
+      m.material.color.set(
+        d.type === "gear" ? 0x72eaff : d.type === "heart" ? 0x64ff96 : 0xffce42,
+      );
+      m.scale.setScalar(d.type === "gear" ? 1.3 : 1);
       m.position.set(
         d.x,
         elevation(d.x, d.z) + .7 + .14 * Math.sin(q.time * .035),

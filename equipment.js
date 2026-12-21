@@ -114,6 +114,16 @@ function weapon(parent, mage) {
   }
   return g;
 }
+const finishes = [0xffd375, 0xc4e7ff, 0x72ffcf, 0xff8652, 0xffdb50];
+export function finishWeapon(blade, tier) {
+  if (!blade || blade.userData.tier === tier) return;
+  blade.userData.tier = tier;
+  for (const part of blade.children) {
+    if (part.material.isMeshBasicMaterial) {
+      part.material.color.setHex(finishes[tier]);
+    }
+  }
+}
 // Armor and weapon accessories follow the animated bones, including recoil.
 export function equip(body, team) {
   body.updateMatrixWorld(true);
@@ -132,6 +142,7 @@ export function equip(body, team) {
     const buckler = shield(socket("ShieldGrip"), false);
     buckler.position.set(.035, .035, .087);
     buckler.scale.setScalar(.93);
+    return blade;
   }
 }
 export function overlay() {
@@ -186,6 +197,7 @@ export function overlay() {
     kit.forEach(({ g, blade, guard }, i) => {
       g.visible = !!h && i === id;
       if (!g.visible) return;
+      finishWeapon(blade, h.gear[0]);
       const t = h.attack ? 1 - h.attack / h.duration : 0;
       const swing = Math.sin(Math.PI * t),
         strike = Math.sin(Math.PI * Math.min(1, t * 1.32));

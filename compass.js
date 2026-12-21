@@ -1,3 +1,4 @@
+import { chests, complete, people } from "./adventure.js";
 import { coast, range, roads, sites } from "./world.js";
 
 // Keep the north-up map outside the frequently replaced status text.
@@ -6,7 +7,7 @@ export function compass(panel) {
   map.className = "compass";
   map.setAttribute(
     "aria-label",
-    "北向地图 · 金色未探索 · 青色已探索 · 红色敌人",
+    "北向地图 · 金色未探索 · 青色已探索 · 红色敌人 · 感叹号委托 · 方框宝箱",
   );
   map.width = map.height = 288;
   panel.append(map);
@@ -42,6 +43,22 @@ export function compass(panel) {
       g.fillStyle = found ? "#69dbca" : "#ffd477";
       g.fillRect(-12, -12, 24, 24);
       g.restore();
+    }
+    g.textAlign = "center";
+    for (const p of people) {
+      if (q.jobs[p.id] === 2) continue;
+      g.fillStyle = q.jobs[p.id] === 1 && complete(q, p)
+        ? "#71ffbd"
+        : "#ffe2a2";
+      g.font = "bold 55px system-ui";
+      g.fillText("!", p.x + 24, p.z - 5);
+    }
+    for (const c of chests) {
+      if (!(q.opened & (1 << c.id)) && range(c, h) < 60) {
+        g.strokeStyle = "#ffe391";
+        g.lineWidth = 5;
+        g.strokeRect(c.x - 9, c.z - 9, 18, 18);
+      }
     }
     for (const e of q.foes) {
       if (range(e, h) < 46) dot(e, "#ff6758", e.boss ? 15 : 9);
