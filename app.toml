@@ -1,0 +1,23 @@
+id = "twincircuit"
+name = "X-TwinCircuit"
+kind = "web"
+status = "active"
+managed = true
+exempt = false
+autostart = true
+data_paths = ["@project/Local"]
+config_paths = ["@project/server.js"]
+git_policy = "private"
+paths = "portable"
+
+[backup]
+"policy" = "preserve in place"
+
+[run]
+"cmd" = ["/opt/homebrew/bin/deno", "run", "--allow-read=.", "--allow-env=PROJECT_PORT", "--allow-sys=networkInterfaces", "--allow-net=0.0.0.0", "server.js"]
+"cwd" = "@project"
+"env" = { "HOME" = "~", "PATH" = "@host", "PROJECT_PORT" = "10013" }
+"launchd" = { "KeepAlive" = true, "ThrottleInterval" = 5, "ProcessType" = "Standard" }
+"port" = 10013
+"bind" = "0.0.0.0"
+"health_url" = "http://127.0.0.1:10013/health"
